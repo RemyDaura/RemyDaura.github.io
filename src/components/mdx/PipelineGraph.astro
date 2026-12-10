@@ -20,7 +20,7 @@ const COPY: Record<Lang, { label: string; columns: GraphColumn[]; runTitle: stri
     label: "Lignage du pipeline des prix des carburants",
     columns: [
       {
-        title: "Ingestion",
+        title: "Ingestion · Cloud Run",
         nodes: [
           { name: "extraire.py", desc: "API → Parquet, 24 colonnes", tone: "source", tag: "3 tests pytest" },
           { name: "charger.py", desc: "load job, ajout sans rien modifier", tone: "source" },
@@ -71,15 +71,15 @@ const COPY: Record<Lang, { label: string; columns: GraphColumn[]; runTitle: stri
         ],
       },
     ],
-    runTitle: "Chaque matin à 6 h 17",
-    run: ["cron-job.org", "ruff", "pytest", "extraction", "chargement", "dbt build", "relevé", "fraîcheur", "GitHub Pages"],
+    runTitle: "Chaque matin, 6 h puis 6 h 17",
+    run: ["Cloud Scheduler", "Cloud Run : extraction", "chargement", "cron-job.org", "ruff", "pytest", "dbt build", "relevé", "fraîcheur", "GitHub Pages"],
     runNote: "Un test bloquant arrête tout avant l'écran.",
   },
   en: {
     label: "Lineage of the fuel price pipeline",
     columns: [
       {
-        title: "Ingestion",
+        title: "Ingestion · Cloud Run",
         nodes: [
           { name: "extraire.py", desc: "API → Parquet, 24 columns", tone: "source", tag: "3 pytest tests" },
           { name: "charger.py", desc: "load job, append-only", tone: "source" },
@@ -130,8 +130,8 @@ const COPY: Record<Lang, { label: string; columns: GraphColumn[]; runTitle: stri
         ],
       },
     ],
-    runTitle: "Every morning at 6:17",
-    run: ["cron-job.org", "ruff", "pytest", "extraction", "loading", "dbt build", "snapshot", "freshness", "GitHub Pages"],
+    runTitle: "Every morning, 6:00 then 6:17",
+    run: ["Cloud Scheduler", "Cloud Run: extraction", "loading", "cron-job.org", "ruff", "pytest", "dbt build", "snapshot", "freshness", "GitHub Pages"],
     runNote: "A blocking test stops everything before the screen.",
   },
 };

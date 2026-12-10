@@ -5,21 +5,21 @@ headline: "Pipeline automatisé des prix des carburants"
 kind: "Projet personnel"
 status: "production"
 featured: true
-summary: "Chaque matin, GitHub Actions enchaîne extraction, chargement, transformations et tests, sans intervention. Les tests arrêtent tout avant qu'une donnée douteuse n'arrive à l'écran."
+summary: "Chaque matin, Cloud Run charge les prix, puis GitHub Actions enchaîne transformations, tests et publication, sans intervention. Infrastructure en Terraform, aucune clé stockée. Les tests arrêtent tout avant qu'une donnée douteuse n'arrive à l'écran."
 highlight: "En production, chaque matin"
 lede: "Chaque matin, les prix de près de 9 800 stations passent d'une API publique à BigQuery, sont nettoyés et testés avec dbt, puis publiés dans un tableau de bord. Sans intervention."
-lineage: ["API DGCCRF", "Python · Parquet", "BigQuery", "dbt · 15 tests", "Tableau de bord"]
+lineage: ["API DGCCRF", "Cloud Run · Parquet", "BigQuery", "dbt · 15 tests", "Tableau de bord"]
 period:
   start: "2026-11-03"
 meta:
   - label: "Contexte"
     value: "Projet personnel, spécialisation data engineering"
   - label: "Outils"
-    value: "Python, BigQuery, dbt, GitHub Actions, Docker, Data Studio"
+    value: "Python, BigQuery, dbt, Cloud Run, Cloud Scheduler, Terraform, GitHub Actions, Docker, Data Studio"
   - label: "Source"
     value: "Flux DGCCRF, Licence Ouverte 2.0"
   - label: "Coût"
-    value: "0 €, BigQuery en bac à sable"
+    value: "0 €, offres gratuites et alerte de budget à 1 €"
 stats:
   - value: "≈ 9 800"
     label: "stations chargées chaque matin"
@@ -96,12 +96,15 @@ Le flux est un instantané : chaque mise à jour écrase la précédente. Aucun 
 
 | Choix | Pourquoi |
 | --- | --- |
-| Chargement par load job | Le bac à sable BigQuery interdit le streaming et les INSERT. Le load job ajoute un fichier entier, sans toucher à l'existant. |
+| Chargement par load job | Le bac à sable BigQuery, pour lequel le pipeline a été conçu, interdit le streaming et les INSERT. Le load job ajoute un fichier entier, sans toucher à l'existant. |
 | Marts recréés à chaque run | MERGE est interdit dans le bac à sable, et le volume reste faible : reconstruire prend quelques secondes. |
 | Calculs dans dbt, pas dans l'outil de visualisation | Moyennes pondérées calculées sur les sommes exactes, testées et réutilisables : ni moyenne de moyennes, ni valeurs déjà arrondies. |
 | Règles métier paramétrables | Le seuil de fraîcheur est une variable dbt (`jours_max_depuis_maj`), modifiable sans toucher au SQL. |
 | Déclencheur externe | Le planificateur intégré de GitHub Actions ne lançait pas les runs de ce dépôt. Chaque matin, cron-job.org appelle l'API GitHub avec un jeton limité à ce seul dépôt. |
-| Aucune clé dans le dépôt | En local, l'authentification passe par gcloud. Sur GitHub, un compte de service limité à BigQuery, rangé dans les secrets. |
+| Ingestion séparée de la transformation | À 6 h, Cloud Scheduler lance l'image Docker de l'ingestion sur Cloud Run Jobs, sous un compte de service limité à BigQuery. À 6 h 17, GitHub Actions lance dbt et la publication. Le test de fraîcheur de dbt fait le lien : une ingestion manquée est signalée. |
+| Infrastructure décrite en code | Datasets, comptes de service, droits, registre d'images, job Cloud Run et planification sont décrits avec Terraform. Créées d'abord à la main, les ressources existantes ont été importées sans être recréées. |
+| Aucune clé, nulle part | GitHub Actions se connecte à Google Cloud par Workload Identity Federation : un jeton signé par GitHub, échangé contre un accès d'une heure, accepté seulement pour ce dépôt et la branche `main`. L'ancienne clé du compte de service a été supprimée. |
+| Image déployée automatiquement | À chaque changement du code d'ingestion, GitHub Actions construit l'image, la publie dans Artifact Registry et la déploie sur le job. Le registre ne garde que les 3 dernières images, pour rester dans l'offre gratuite. |
 
 </Section>
 
@@ -110,15 +113,14 @@ Le flux est un instantané : chaque mise à jour écrase la précédente. Aucun 
 <Columns>
 <Column title="Limites connues">
 
-- Historique glissant d'environ 60 jours, imposé par le bac à sable.
+- Historique glissant d'environ 60 jours, hérité du bac à sable.
+- Transformation lancée à heure fixe, pas à la fin de l'ingestion : un retard est signalé par le test de fraîcheur, pas évité.
 - 96 départements métropolitains couverts par les données.
 - Classement des stations limité au dernier relevé.
 
 </Column>
 <Column title="Prochaines étapes" accent>
 
-- Authentification sans aucune clé, avec Workload Identity Federation.
-- Ingestion sur Cloud Run, déclenchée par Cloud Scheduler.
 - Un assistant qui répond en langage naturel, en générant du SQL sur les marts.
 
 </Column>

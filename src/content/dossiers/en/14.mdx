@@ -5,21 +5,21 @@ headline: "Automated fuel price pipeline"
 kind: "Personal project"
 status: "production"
 featured: true
-summary: "Every morning, GitHub Actions chains extraction, loading, transformations and tests, with no manual step. The tests stop everything before questionable data reaches the screen."
+summary: "Every morning, Cloud Run loads the prices, then GitHub Actions chains transformations, tests and publishing, with no manual step. Infrastructure in Terraform, no stored key. The tests stop everything before questionable data reaches the screen."
 highlight: "In production, every morning"
 lede: "Every morning, prices from nearly 9,800 French petrol stations flow from a public API into BigQuery, are cleaned and tested with dbt, then published to a dashboard. No manual step."
-lineage: ["DGCCRF API", "Python · Parquet", "BigQuery", "dbt · 15 tests", "Dashboard"]
+lineage: ["DGCCRF API", "Cloud Run · Parquet", "BigQuery", "dbt · 15 tests", "Dashboard"]
 period:
   start: "2026-11-03"
 meta:
   - label: "Context"
     value: "Personal project, data engineering specialisation"
   - label: "Tools"
-    value: "Python, BigQuery, dbt, GitHub Actions, Docker, Data Studio"
+    value: "Python, BigQuery, dbt, Cloud Run, Cloud Scheduler, Terraform, GitHub Actions, Docker, Data Studio"
   - label: "Source"
     value: "DGCCRF feed (French consumer authority), Open Licence 2.0"
   - label: "Cost"
-    value: "€0, BigQuery sandbox"
+    value: "€0, free tiers and a €1 budget alert"
 stats:
   - value: "≈ 9,800"
     label: "stations loaded every morning"
@@ -96,12 +96,15 @@ The feed is a snapshot: each update overwrites the previous one. No history exis
 
 | Choice | Why |
 | --- | --- |
-| Loading with a load job | The BigQuery sandbox forbids streaming and INSERT statements. A load job appends a whole file without touching existing data. |
+| Loading with a load job | The BigQuery sandbox, which the pipeline was designed for, forbids streaming and INSERT statements. A load job appends a whole file without touching existing data. |
 | Marts rebuilt on every run | MERGE is not allowed in the sandbox, and the volume is small: a rebuild takes a few seconds. |
 | Calculations in dbt, not in the visualisation tool | Weighted averages computed from exact sums, tested and reusable: no average of averages, no already-rounded values. |
 | Configurable business rules | The freshness threshold is a dbt variable (`jours_max_depuis_maj`), changeable without touching the SQL. |
 | External trigger | GitHub Actions' built-in scheduler did not start runs for this repository. Every morning, cron-job.org calls the GitHub API with a token limited to this one repository. |
-| No key in the repository | Locally, authentication goes through gcloud. On GitHub, a service account restricted to BigQuery, stored in the secrets. |
+| Ingestion separated from transformation | At 6:00, Cloud Scheduler runs the ingestion Docker image on Cloud Run Jobs, under a service account restricted to BigQuery. At 6:17, GitHub Actions runs dbt and publishing. The dbt freshness test links the two: a missed ingestion is flagged. |
+| Infrastructure as code | Datasets, service accounts, permissions, image registry, Cloud Run job and schedule are described with Terraform. Resources first created by hand were imported without being recreated. |
+| No key, anywhere | GitHub Actions signs in to Google Cloud with Workload Identity Federation: a token signed by GitHub, exchanged for one hour of access, accepted only for this repository and the `main` branch. The old service account key was deleted. |
+| Image deployed automatically | Whenever the ingestion code changes, GitHub Actions builds the image, pushes it to Artifact Registry and deploys it to the job. The registry keeps only the last 3 images, to stay within the free tier. |
 
 </Section>
 
@@ -110,15 +113,14 @@ The feed is a snapshot: each update overwrites the previous one. No history exis
 <Columns>
 <Column title="Known limits">
 
-- Rolling history of about 60 days, imposed by the sandbox.
+- Rolling history of about 60 days, inherited from the sandbox.
+- Transformation runs at a fixed time, not when ingestion ends: a delay is flagged by the freshness test, not prevented.
 - 96 mainland French departments covered by the data.
 - Station ranking limited to the latest snapshot.
 
 </Column>
 <Column title="Next steps" accent>
 
-- Keyless authentication, with Workload Identity Federation.
-- Ingestion on Cloud Run, triggered by Cloud Scheduler.
 - An assistant that answers questions in plain language by generating SQL on the marts.
 
 </Column>

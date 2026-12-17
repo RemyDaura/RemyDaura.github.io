@@ -30,7 +30,7 @@ export const PIPELINE = {
    */
   live: true,
   repo: 'https://github.com/RemyDaura/DE-Pipeline-Prix-Carburants',
-  dashboard: 'https://datastudio.google.com/reporting/77d153bb-1926-4ad1-a366-4deee23bc762',
+  dashboard: 'https://datastudio.google.com/reporting/76b146b3-b6c1-4359-906d-bba1da4dfc40',
   /** Fichier JSON publié chaque matin par le pipeline (ingestion/publier.py du dépôt DE). */
   releveUrl: 'https://remydaura.github.io/DE-Pipeline-Prix-Carburants/releve.json',
   /** Documentation dbt publiée par le même run. */

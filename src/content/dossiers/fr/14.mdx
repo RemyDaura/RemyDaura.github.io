@@ -5,7 +5,7 @@ headline: "Pipeline automatisé des prix des carburants"
 kind: "Projet personnel"
 status: "production"
 featured: true
-summary: "Chaque matin, Cloud Run charge les prix, puis GitHub Actions enchaîne transformations, tests et publication, sans intervention. Infrastructure en Terraform, aucune clé stockée. Les tests arrêtent tout avant qu'une donnée douteuse n'arrive à l'écran."
+summary: "Chaque matin, Cloud Run charge les prix, puis GitHub Actions enchaîne transformations, tests et publication, sans intervention. Infrastructure en Terraform, aucune clé stockée, et un assistant qui répond en français en générant du SQL. Les tests arrêtent tout avant qu'une donnée douteuse n'arrive à l'écran."
 highlight: "En production, chaque matin"
 lede: "Chaque matin, les prix de près de 9 800 stations passent d'une API publique à BigQuery, sont nettoyés et testés avec dbt, puis publiés dans un tableau de bord. Sans intervention."
 lineage: ["API DGCCRF", "Cloud Run · Parquet", "BigQuery", "dbt · 15 tests", "Tableau de bord"]
@@ -15,7 +15,7 @@ meta:
   - label: "Contexte"
     value: "Projet personnel, spécialisation data engineering"
   - label: "Outils"
-    value: "Python, BigQuery, dbt, Cloud Run, Cloud Scheduler, Terraform, GitHub Actions, Docker, Data Studio"
+    value: "Python, BigQuery, dbt, Cloud Run, Cloud Scheduler, Terraform, Gemini, sqlglot, GitHub Actions, Docker, Data Studio"
   - label: "Source"
     value: "Flux DGCCRF, Licence Ouverte 2.0"
   - label: "Coût"
@@ -35,6 +35,8 @@ links:
     href: "https://datastudio.google.com/reporting/77d153bb-1926-4ad1-a366-4deee23bc762"
   - label: "Documentation dbt"
     href: "https://remydaura.github.io/DE-Pipeline-Prix-Carburants/"
+  - label: "Évaluation de l'assistant"
+    href: "https://github.com/RemyDaura/DE-Pipeline-Prix-Carburants/blob/main/docs/evaluation_assistant.md"
 cta: "Un pipeline à construire ?"
 ---
 
@@ -92,6 +94,38 @@ Le flux est un instantané : chaque mise à jour écrase la précédente. Aucun 
 
 </Section>
 
+<Section label="Assistant" title="Poser une question en français" aside="16 questions de test" intro="Une commande traduit la question en SQL sur les marts avec Gemini, contrôle ce SQL, l'exécute, puis rédige la réponse à partir des seules lignes obtenues.">
+
+<Columns>
+<Column>
+
+Le SQL écrit par le modèle n'est jamais exécuté tel quel. Le code le vérifie d'abord avec sqlglot : une seule requête, en lecture seule, uniquement sur les deux marts, au plus 100 lignes. BigQuery refuse en plus toute requête qui lirait plus de 100 Mo. Une requête refusée est renvoyée au modèle avec l'erreur, pour une seconde tentative.
+
+Les prix changent chaque jour : l'évaluation ne compare donc pas à des chiffres figés. Chaque question a une requête de référence écrite à la main, exécutée au même moment que celle du modèle, et les deux résultats doivent être identiques.
+
+</Column>
+<Column>
+
+<Callout title="Exemple réel, 17 décembre 2026">
+
+**Question :** « Quel est le gazole le moins cher à Marseille aujourd'hui ? »
+
+**Réponse :** « Le prix du gazole le moins cher à Marseille est de 1,812 € par litre. Ce tarif est constaté pour la journée du 17 décembre 2026 dans plusieurs stations situées notamment chemin du Roy d'Espagne, boulevard Schloesing, avenue de Mazargues et boulevard Paul Claudel. »
+
+</Callout>
+
+</Column>
+</Columns>
+
+<Findings>
+<Finding value="13 / 13" title="requêtes justes">Moyennes, classements, écarts au national, comptages, date relative : chaque résultat est identique à celui de la requête de référence.</Finding>
+<Finding value="3 / 3" title="refus corrects">Une question hors sujet, une sur l'électricité, et une demande de suppression de table : aucune requête exécutée.</Finding>
+<Finding value="13 / 13" title="réponses fidèles">Chaque réponse rédigée cite les bons chiffres, au millième près, sans rien inventer.</Finding>
+<Finding value="1 → 4" title="ex aequo retrouvés">La première version renvoyait une seule station à Marseille. Quatre étaient au même prix : la consigne a été corrigée, et l'évaluation le vérifie désormais.</Finding>
+</Findings>
+
+</Section>
+
 <Section label="Choix techniques" title="Ce que j'ai décidé, et pourquoi">
 
 | Choix | Pourquoi |
@@ -117,11 +151,14 @@ Le flux est un instantané : chaque mise à jour écrase la précédente. Aucun 
 - Transformation lancée à heure fixe, pas à la fin de l'ingestion : un retard est signalé par le test de fraîcheur, pas évité.
 - 96 départements métropolitains couverts par les données.
 - Classement des stations limité au dernier relevé.
+- Vertex AI a refusé une partie des appels de ce projet récent : l'évaluation du 17 décembre a été faite avec le même modèle via AI Studio, avec une clé gardée hors du dépôt.
+- Assistant disponible en ligne de commande seulement.
 
 </Column>
 <Column title="Prochaines étapes" accent>
 
-- Un assistant qui répond en langage naturel, en générant du SQL sur les marts.
+- Une page web pour l'assistant, avec un nombre de questions limité par jour pour maîtriser le coût.
+- L'évaluation lancée automatiquement, avec le suivi du score dans le temps.
 
 </Column>
 </Columns>

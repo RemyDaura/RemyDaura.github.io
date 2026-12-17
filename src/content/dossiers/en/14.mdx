@@ -5,7 +5,7 @@ headline: "Automated fuel price pipeline"
 kind: "Personal project"
 status: "production"
 featured: true
-summary: "Every morning, Cloud Run loads the prices, then GitHub Actions chains transformations, tests and publishing, with no manual step. Infrastructure in Terraform, no stored key. The tests stop everything before questionable data reaches the screen."
+summary: "Every morning, Cloud Run loads the prices, then GitHub Actions chains transformations, tests and publishing, with no manual step. Infrastructure in Terraform, no stored key, and an assistant that answers questions in French by generating SQL. The tests stop everything before questionable data reaches the screen."
 highlight: "In production, every morning"
 lede: "Every morning, prices from nearly 9,800 French petrol stations flow from a public API into BigQuery, are cleaned and tested with dbt, then published to a dashboard. No manual step."
 lineage: ["DGCCRF API", "Cloud Run · Parquet", "BigQuery", "dbt · 15 tests", "Dashboard"]
@@ -15,7 +15,7 @@ meta:
   - label: "Context"
     value: "Personal project, data engineering specialisation"
   - label: "Tools"
-    value: "Python, BigQuery, dbt, Cloud Run, Cloud Scheduler, Terraform, GitHub Actions, Docker, Data Studio"
+    value: "Python, BigQuery, dbt, Cloud Run, Cloud Scheduler, Terraform, Gemini, sqlglot, GitHub Actions, Docker, Data Studio"
   - label: "Source"
     value: "DGCCRF feed (French consumer authority), Open Licence 2.0"
   - label: "Cost"
@@ -35,6 +35,8 @@ links:
     href: "https://datastudio.google.com/reporting/77d153bb-1926-4ad1-a366-4deee23bc762"
   - label: "dbt documentation"
     href: "https://remydaura.github.io/DE-Pipeline-Prix-Carburants/"
+  - label: "Assistant evaluation"
+    href: "https://github.com/RemyDaura/DE-Pipeline-Prix-Carburants/blob/main/docs/evaluation_assistant.md"
 cta: "A pipeline to build?"
 ---
 
@@ -92,6 +94,38 @@ The feed is a snapshot: each update overwrites the previous one. No history exis
 
 </Section>
 
+<Section label="Assistant" title="Asking a question in plain French" aside="16 test questions" intro="A command turns the question into SQL on the marts with Gemini, checks that SQL, runs it, then writes the answer from the returned rows only.">
+
+<Columns>
+<Column>
+
+The SQL written by the model is never run as is. The code checks it first with sqlglot: a single, read-only query, on the two marts only, at most 100 rows. BigQuery also rejects any query that would read more than 100 MB. A rejected query goes back to the model with the error, for a second attempt.
+
+Prices change every day, so the evaluation does not compare against fixed figures. Each question has a hand-written reference query, run at the same time as the model's, and both results must match.
+
+</Column>
+<Column>
+
+<Callout title="Real example, 17 December 2026">
+
+**Question:** "Where is the cheapest diesel in Marseille today?" (asked in French)
+
+**Answer:** €1.812 per litre on 17 December 2026, at four stations tied at that price: chemin du Roy d'Espagne, boulevard Schloesing, avenue de Mazargues and boulevard Paul Claudel.
+
+</Callout>
+
+</Column>
+</Columns>
+
+<Findings>
+<Finding value="13 / 13" title="correct queries">Averages, rankings, gaps to the national figure, counts, a relative date: every result matches the reference query.</Finding>
+<Finding value="3 / 3" title="correct refusals">An off-topic question, one about electricity, and a request to drop a table: no query run.</Finding>
+<Finding value="13 / 13" title="faithful answers">Every written answer quotes the right figures, to the thousandth, with nothing made up.</Finding>
+<Finding value="1 → 4" title="ties recovered">The first version returned a single station in Marseille. Four had the same price: the instruction was fixed, and the evaluation now checks it.</Finding>
+</Findings>
+
+</Section>
+
 <Section label="Technical choices" title="What I decided, and why">
 
 | Choice | Why |
@@ -117,11 +151,14 @@ The feed is a snapshot: each update overwrites the previous one. No history exis
 - Transformation runs at a fixed time, not when ingestion ends: a delay is flagged by the freshness test, not prevented.
 - 96 mainland French departments covered by the data.
 - Station ranking limited to the latest snapshot.
+- Vertex AI rejected some calls from this recent project: the 17 December evaluation used the same model through AI Studio, with a key kept out of the repository.
+- Assistant available from the command line only.
 
 </Column>
 <Column title="Next steps" accent>
 
-- An assistant that answers questions in plain language by generating SQL on the marts.
+- A web page for the assistant, with a daily question limit to keep costs under control.
+- The evaluation run automatically, with the score tracked over time.
 
 </Column>
 </Columns>
